@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FPGA WireLab</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='3' y='3' width='26' height='26' rx='4' fill='%230f5132'/><rect x='10' y='10' width='12' height='12' rx='2' fill='%23111'/><circle cx='24' cy='8' r='3' fill='%2339ff6a'/></svg>">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo"></span>FPGA WireLab</div>
+  <button class="btn" id="runBtn" title="Run / pause (P)">⏸ Pause</button>
+  <button class="btn" id="stepBtn" title="Advance to the next clock edge (S)">⏭ Step</button>
+  <button class="btn" id="resetBtn" title="Power-cycle: reset time, flip-flops and FPGA state">⟲ Reset</button>
+  <label class="mini">Speed
+    <select id="speed">
+      <option value="0.1">0.1×</option><option value="0.25">0.25×</option><option value="0.5">0.5×</option>
+      <option value="1" selected>1×</option><option value="2">2×</option><option value="5">5×</option><option value="10">10×</option>
+    </select>
+  </label>
+  <span class="clock" id="simTime">t = 0.000 s</span>
+  <span class="sep"></span>
+  <label class="mini">Wire
+    <span class="swatches" id="wireColors"></span>
+  </label>
+  <span class="sep"></span>
+  <select id="labs" title="Load a guided lab"></select>
+  <span class="grow"></span>
+  <button class="btn icon" id="undoBtn" title="Undo (⌘Z)">↶</button>
+  <button class="btn icon" id="redoBtn" title="Redo (⇧⌘Z)">↷</button>
+  <button class="btn" id="soundBtn" title="Let buzzers make sound">🔇 Sound</button>
+  <button class="btn" id="exportBtn" title="Download this bench as a .json file">Save</button>
+  <button class="btn" id="importBtn" title="Open a saved .json bench">Open</button>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+  <button class="btn" id="helpBtn">? Help</button>
+</header>
+
+<main id="main">
+  <aside class="palette" id="palette"></aside>
+
+  <section class="stage" id="stage">
+    <svg id="board" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <pattern id="gridMinor" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="0.5" cy="0.5" r="0.7" fill="#1f2731"/></pattern>
+        <pattern id="gridMajor" width="50" height="50" patternUnits="userSpaceOnUse"><rect width="50" height="50" fill="url(#gridMinor)"/><circle cx="0.5" cy="0.5" r="1.2" fill="#2b3642"/></pattern>
+        <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4"/></filter>
+      </defs>
+      <g id="viewport">
+        <rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#gridMajor)"/>
+        <g id="comps"></g>
+        <g id="wires"></g>
+        <g id="overlay"></g>
+      </g>
+    </svg>
+    <div class="hud">
+      <button class="btn icon" id="zoomIn" title="Zoom in">+</button>
+      <button class="btn icon" id="zoomOut" title="Zoom out">−</button>
+      <button class="btn icon" id="fitBtn" title="Fit everything (F)">⤢</button>
+    </div>
+    <div id="tip" class="tip" hidden></div>
+    <div id="hint" class="hint" hidden></div>
+    <div id="status" class="status"></div>
+  </section>
+
+  <aside class="inspector" id="inspector"></aside>
+</main>
+
+<section class="bottom" id="laPanel">
+  <div class="la-bar">
+    <button class="btn icon" id="laToggle" title="Show / hide">▾</button>
+    <strong>Logic analyzer</strong>
+    <span class="muted" id="laSource"></span>
+    <span class="grow"></span>
+    <label class="mini">Time/div
+      <select id="laDiv">
+        <option value="0.001">1 ms</option><option value="0.002">2 ms</option><option value="0.005">5 ms</option>
+        <option value="0.01">10 ms</option><option value="0.02">20 ms</option><option value="0.05">50 ms</option>
+        <option value="0.1">100 ms</option><option value="0.2" selected>200 ms</option><option value="0.5">500 ms</option>
+        <option value="1">1 s</option><option value="2">2 s</option>
+      </select>
+    </label>
+    <button class="btn" id="laFreeze">❄ Freeze</button>
+    <button class="btn" id="laClear">Clear</button>
+  </div>
+  <canvas id="la"></canvas>
+</section>
+
+<div class="modal" id="help" hidden>
+  <div class="modal-card">
+    <button class="btn icon close" id="helpClose">✕</button>
+    <h2>FPGA WireLab: how it works</h2>
+    <div class="cols">
+      <div>
+        <h3>Build</h3>
+        <ul>
+          <li><b>Add parts:</b> drag from the left panel onto the bench, or click one to drop it in the middle.</li>
+          <li><b>Wire:</b> click a pin, then click another pin. Click empty space on the way to add bends. You can also drag pin-to-pin. <kbd>Esc</kbd> or right-click cancels.</li>
+          <li><b>Move:</b> drag a part. <b>Pan:</b> drag empty space or scroll. <b>Zoom:</b> ⌘/Ctrl + scroll, or the buttons.</li>
+          <li><b>Select</b> a part or wire to edit it on the right. <kbd>Delete</kbd> removes it, <kbd>⌘D</kbd> duplicates it.</li>
+          <li><b>Use:</b> click switches. Hold buttons down with the mouse.</li>
+          <li>Hover any pin to see its level and how many points share its net.</li>
+        </ul>
+        <h3>Signals</h3>
+        <ul>
+          <li><span class="lvl l1"></span> 1 (high) &nbsp; <span class="lvl l0"></span> 0 (low) &nbsp; <span class="lvl l2"></span> Z (floating) &nbsp; <span class="lvl l3"></span> X (short: two outputs disagree)</li>
+          <li>A bright core on a wire means it carries a 1.</li>
+          <li>LEDs light when + is 1 and − is 0. Always add a resistor.</li>
+          <li>Floating inputs read as 0.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>FPGA flow</h3>
+        <ol>
+          <li>Select the board. Write Verilog in <b>top.v</b>.</li>
+          <li>Map ports to pins in <b>top.xdc</b> for the Nexys A7 (paste lines from Digilent's Master XDC; package pins like <code>E3</code> or board names like <code>SW0</code> both work), or <b>pins.cst</b> on the generic board, or use <b>Auto-map pins</b>.</li>
+          <li>Press <b>Program FPGA</b> (<kbd>⌘Enter</kbd>). Errors show their line numbers.</li>
+          <li>Wire header pins IO0–IO31 to external parts. GND and 3V3 are on the left header. The CLK pin outputs the onboard oscillator.</li>
+        </ol>
+        <h3>Supported Verilog</h3>
+        <p class="muted small">One module (named <code>top</code> or the last one). ANSI or classic ports, <code>parameter/localparam</code>, <code>wire/reg/logic/integer</code> up to 32 bits, <code>assign</code>, <code>always @(posedge … or negedge …)</code>, <code>always @*</code> / <code>always_comb</code> / <code>always_ff</code>, <code>initial</code>, <code>if/else</code>, <code>case/casez</code>, <code>for</code>, blocking and non-blocking assignments, bit and part selects, <code>{concat}</code>, <code>{n{rep}}</code>, all operators, <code>$display</code>. Values are 2-state; registers start at 0. Not supported: submodule instances, memories, generate, functions.</p>
+        <h3>Shortcuts</h3>
+        <p class="small"><kbd>P</kbd> run/pause · <kbd>S</kbd> step · <kbd>F</kbd> fit · <kbd>⌘Z</kbd>/<kbd>⇧⌘Z</kbd> undo/redo · <kbd>Space</kbd>+drag pan · <kbd>Backspace</kbd> while wiring removes the last bend</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "fpga-wirelab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser FPGA + breadboard practice bench: wire parts, write Verilog, program the board.",
+  "scripts": {
+    "start": "./run.sh",
+    "verify": "node tests/verify.mjs",
+    "export:morse": "node tools/export-morse.mjs",
+    "test:morse": "projects/morse-nexys-a7/sim/run.sh"
+  }
+}
